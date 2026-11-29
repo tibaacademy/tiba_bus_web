@@ -2652,10 +2652,14 @@
     return !!(currentUser.perms && currentUser.perms[key]);
   }
 
-  function doLogin() {
+  async function doLogin() {
     const u = document.getElementById('loginUser').value.trim();
     const p = document.getElementById('loginPass').value.trim();
-    const found = users.find(x => x.username.toLowerCase() === u.toLowerCase() && x.pass === p);
+    let found = users.find(x => x.username.toLowerCase() === u.toLowerCase() && x.pass === p);
+    if (!found && typeof hasSupabaseConfig === 'function' && hasSupabaseConfig()) {
+      await syncPullFromCloud();
+      found = users.find(x => x.username.toLowerCase() === u.toLowerCase() && x.pass === p);
+    }
     if (!found) {
       document.getElementById('loginError').classList.remove('hidden');
       return;
@@ -3620,14 +3624,24 @@
   applyBrandAssets();
 
   // ==================== SUPABASE CLOUD SYNC ====================
-  const SUPABASE_URL = localStorage.getItem('tiba_sb_url') || '';
-  const SUPABASE_ANON_KEY = localStorage.getItem('tiba_sb_key') || '';
+  const DEFAULT_SUPABASE_URL = 'https://mpxpysulrjcpqgrbrpah.supabase.co';
   const SB_TABLE = 'tiba_transport_state';
   const SB_ROW_ID = 'main_state';
   let selectedStudentId = null;
 
+  function getSupabaseUrl() {
+    const saved = (localStorage.getItem('tiba_sb_url') || '').trim().replace(/\/+$/, '');
+    return saved || DEFAULT_SUPABASE_URL;
+  }
+
+  function getSupabaseKey() {
+    return (localStorage.getItem('tiba_sb_key') || '').trim();
+  }
+
   function hasSupabaseConfig() {
-    return !!(SUPABASE_URL && SUPABASE_ANON_KEY && SUPABASE_URL.startsWith('http'));
+    const u = getSupabaseUrl();
+    const k = getSupabaseKey();
+    return !!(u && k && u.startsWith('http'));
   }
 
   function updateCloudBadge(stateText, isLocal) {
@@ -3663,6 +3677,7 @@
         return u;
       });
       localStorage.setItem('tiba_users_v4', JSON.stringify(users));
+      if (typeof renderUsers === 'function') renderUsers();
     }
   }
 
@@ -3684,17 +3699,19 @@
 
   async function syncPushToCloud() {
     saveLocalState();
-    if (!hasSupabaseConfig()) {
+    const sbUrl = getSupabaseUrl();
+    const sbKey = getSupabaseKey();
+    if (!sbUrl || !sbKey) {
       updateCloudBadge('Local', true);
       return;
     }
     try {
       updateCloudBadge('Syncing...', false);
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/${SB_TABLE}?on_conflict=id`, {
+      const res = await fetch(`${sbUrl}/rest/v1/${SB_TABLE}?on_conflict=id`, {
         method: 'POST',
         headers: {
-          'apikey': SUPABASE_ANON_KEY,
-          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+          'apikey': sbKey,
+          'Authorization': `Bearer ${sbKey}`,
           'Content-Type': 'application/json',
           'Prefer': 'resolution=merge-duplicates,return=minimal'
         },
@@ -3716,16 +3733,18 @@
 
   async function syncPullFromCloud() {
     loadLocalState();
-    if (!hasSupabaseConfig()) {
+    const sbUrl = getSupabaseUrl();
+    const sbKey = getSupabaseKey();
+    if (!sbUrl || !sbKey) {
       updateCloudBadge('Local', true);
       renderAll();
       return;
     }
     try {
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/${SB_TABLE}?id=eq.${SB_ROW_ID}&select=payload`, {
+      const res = await fetch(`${sbUrl}/rest/v1/${SB_TABLE}?id=eq.${SB_ROW_ID}&select=payload`, {
         headers: {
-          'apikey': SUPABASE_ANON_KEY,
-          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+          'apikey': sbKey,
+          'Authorization': `Bearer ${sbKey}`
         }
       });
       if (res.ok) {
@@ -4160,6 +4179,11 @@ function saveSupabaseConnection() {
   }
   localStorage.setItem('tiba_sb_url', u);
   localStorage.setItem('tiba_sb_key', k);
+  if (msg) {
+    msg.style.color = '#15803d';
+    msg.textContent = 'تم حفظ الربط وجاري المزامنة...';
+  }
+  syncPullFromCloud();
   location.reload();
 }
 
