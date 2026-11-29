@@ -3625,6 +3625,7 @@
 
   // ==================== SUPABASE CLOUD SYNC ====================
   const DEFAULT_SUPABASE_URL = 'https://mpxpysulrjcpqgrbrpah.supabase.co';
+  const DEFAULT_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1weHB5c3VscmpjcHFncmJycGFoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NTU1MzcsImV4cCI6MjExMTIzMTUzN30.0zrRfByfXDCIz14uDEOJFMFslrNGeegbAe-aK1jffO0';
   const SB_TABLE = 'tiba_transport_state';
   const SB_ROW_ID = 'main_state';
   let selectedStudentId = null;
@@ -3635,7 +3636,8 @@
   }
 
   function getSupabaseKey() {
-    return (localStorage.getItem('tiba_sb_key') || '').trim();
+    const saved = (localStorage.getItem('tiba_sb_key') || '').trim();
+    return saved || DEFAULT_SUPABASE_ANON_KEY;
   }
 
   function hasSupabaseConfig() {
