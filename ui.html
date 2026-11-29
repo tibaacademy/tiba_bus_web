@@ -889,6 +889,76 @@
     gap: 10px;
   }
 
+
+  .pool-search-box {
+    padding: 6px;
+    background: var(--bg-subtle);
+    border-bottom: 1px solid var(--border-color);
+  }
+  .pool-search-input {
+    width: 100%;
+    padding: 5px 8px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--bg-surface);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+  .stu-search-bar {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 14px;
+    background: var(--bg-subtle);
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+  }
+  .stu-detail-card {
+    border: 2px solid var(--primary);
+    border-radius: 10px;
+    padding: 14px 16px;
+    background: var(--bg-subtle);
+    margin-bottom: 14px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+  }
+  .stu-detail-item {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 12.5px;
+    font-weight: 800;
+  }
+  .stu-detail-item span {
+    display: block;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 3px;
+  }
+  .cloud-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 14px;
+    font-size: 11px;
+    font-weight: 800;
+    background: rgba(16, 185, 129, 0.18);
+    color: #a7f3d0;
+    border: 1px solid rgba(52, 211, 153, 0.45);
+  }
+  .cloud-pill.local {
+    background: rgba(245, 158, 11, 0.18);
+    color: #fde68a;
+    border: 1px solid rgba(251, 191, 36, 0.45);
+  }
+
   .hidden { display: none !important; }
 
   @media print {
@@ -946,7 +1016,7 @@
           <div class="profile-avatar-btn" onclick="triggerAvatarUpload()" title="اضغط لرفع صورتك الشخصية" id="userAvatarCircle">
             <span>MS</span>
           </div>
-          <span id="activeUserName">Mahmoud Salah</span>
+          <span id="activeUserName">Mahmoud Salah</span> <span class="cloud-pill local" id="cloudSyncBadge" title="حالة المزامنة السحابية">Local</span>
         </div>
         <button class="shutdown-btn" onclick="doLogout()" title="تسجيل الخروج">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
@@ -1037,6 +1107,9 @@
             <span>الطلبة غير المسكنين</span>
             <span class="tag-pill" id="cnt-stu">0</span>
           </div>
+          <div class="pool-search-box">
+            <input type="text" id="searchPoolStu" class="pool-search-input" placeholder="🔍 بحث عن طالب..." oninput="renderAll()">
+          </div>
           <div class="pool-rows" id="pool-students"></div>
         </div>
 
@@ -1045,6 +1118,9 @@
             <span>المشرفات غير المسكنات</span>
             <span class="tag-pill" id="cnt-sup">0</span>
           </div>
+          <div class="pool-search-box">
+            <input type="text" id="searchPoolSup" class="pool-search-input" placeholder="🔍 بحث عن مشرفة..." oninput="renderAll()">
+          </div>
           <div class="pool-rows" id="pool-supervisors"></div>
         </div>
 
@@ -1052,6 +1128,9 @@
           <div class="pool-header tch-hdr">
             <span>المدرسين غير المسكنين</span>
             <span class="tag-pill" id="cnt-tch">0</span>
+          </div>
+          <div class="pool-search-box">
+            <input type="text" id="searchPoolTch" class="pool-search-input" placeholder="🔍 بحث عن مدرس / إداري..." oninput="renderAll()">
           </div>
           <div class="pool-rows" id="pool-teachers"></div>
         </div>
@@ -1103,6 +1182,11 @@
     </div>
 
     <div class="panel">
+      <div class="stu-search-bar">
+        <input type="text" id="studentTabSearch" class="form-control" style="flex:1; min-width:220px;" placeholder="🔍 ابحث باسم الطالب أو الصف أو العنوان أو رقم التليفون..." oninput="renderStudentsModule()">
+        <button type="button" class="btn-secondary" onclick="clearStudentSelection()">مسح التحديد</button>
+      </div>
+      <div id="selectedStudentCardArea" class="hidden"></div>
       <div class="table-wrap">
         <table>
           <thead>
@@ -1579,6 +1663,7 @@
         <button class="sub-tab-btn" onclick="switchReportType('students', this)">3. تقرير الطلبة الكامل</button>
         <button class="sub-tab-btn" onclick="switchReportType('supervisors', this)">4. تقرير المشرفات</button>
         <button class="sub-tab-btn" onclick="switchReportType('teachers', this)">5. تقرير المدرسين والإداريين</button>
+        <button class="sub-tab-btn" onclick="switchReportType('single_student', this)">6. تقرير طالب محدد</button>
       </div>
 
       <div id="reportOutputArea"></div>
@@ -3530,6 +3615,375 @@
   }
 
   applyBrandAssets();
+
+  // ==================== SUPABASE CLOUD SYNC ====================
+  const SUPABASE_URL = localStorage.getItem('tiba_sb_url') || '';
+  const SUPABASE_ANON_KEY = localStorage.getItem('tiba_sb_key') || '';
+  const SB_TABLE = 'tiba_transport_state';
+  const SB_ROW_ID = 'main_state';
+  let selectedStudentId = null;
+
+  function hasSupabaseConfig() {
+    return !!(SUPABASE_URL && SUPABASE_ANON_KEY && SUPABASE_URL.startsWith('http'));
+  }
+
+  function updateCloudBadge(stateText, isLocal) {
+    const badge = document.getElementById('cloudSyncBadge');
+    if (!badge) return;
+    badge.textContent = stateText;
+    badge.classList.toggle('local', !!isLocal);
+  }
+
+  function buildSnapshotPayload() {
+    return {
+      buses,
+      students,
+      supervisors,
+      teachers,
+      logs,
+      users
+    };
+  }
+
+  function applySnapshotPayload(payload) {
+    if (!payload || typeof payload !== 'object') return;
+    if (Array.isArray(payload.buses)) buses = payload.buses;
+    if (Array.isArray(payload.students)) students = payload.students;
+    if (Array.isArray(payload.supervisors)) supervisors = payload.supervisors;
+    if (Array.isArray(payload.teachers)) teachers = payload.teachers;
+    if (Array.isArray(payload.logs)) logs = payload.logs;
+    if (Array.isArray(payload.users) && payload.users.length > 0) {
+      users = payload.users;
+      localStorage.setItem('tiba_users_v4', JSON.stringify(users));
+    }
+  }
+
+  function saveLocalState() {
+    try {
+      localStorage.setItem('tiba_state_snapshot_v1', JSON.stringify(buildSnapshotPayload()));
+      localStorage.setItem('tiba_users_v4', JSON.stringify(users));
+    } catch (e) {}
+  }
+
+  function loadLocalState() {
+    try {
+      const raw = localStorage.getItem('tiba_state_snapshot_v1');
+      if (raw) {
+        applySnapshotPayload(JSON.parse(raw));
+      }
+    } catch (e) {}
+  }
+
+  async function syncPushToCloud() {
+    saveLocalState();
+    if (!hasSupabaseConfig()) {
+      updateCloudBadge('Local', true);
+      return;
+    }
+    try {
+      updateCloudBadge('Syncing...', false);
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/${SB_TABLE}?on_conflict=id`, {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'resolution=merge-duplicates,return=minimal'
+        },
+        body: JSON.stringify([{
+          id: SB_ROW_ID,
+          payload: buildSnapshotPayload(),
+          updated_at: new Date().toISOString()
+        }])
+      });
+      if (res.ok) {
+        updateCloudBadge('Cloud Live', false);
+      } else {
+        updateCloudBadge('Cloud Err', true);
+      }
+    } catch (err) {
+      updateCloudBadge('Offline', true);
+    }
+  }
+
+  async function syncPullFromCloud() {
+    loadLocalState();
+    if (!hasSupabaseConfig()) {
+      updateCloudBadge('Local', true);
+      renderAll();
+      return;
+    }
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/${SB_TABLE}?id=eq.${SB_ROW_ID}&select=payload`, {
+        headers: {
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+        }
+      });
+      if (res.ok) {
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows.length > 0 && rows[0].payload) {
+          applySnapshotPayload(rows[0].payload);
+          saveLocalState();
+          if (currentUser) {
+            const refreshed = users.find(x => x.id === currentUser.id);
+            if (refreshed) currentUser = refreshed;
+          }
+          renderAll();
+        }
+        updateCloudBadge('Cloud Live', false);
+      } else {
+        updateCloudBadge('Cloud Err', true);
+      }
+    } catch (err) {
+      updateCloudBadge('Offline', true);
+    }
+  }
+
+  // Poll cloud every 15 seconds so changes from other devices appear live
+  setInterval(() => {
+    if (hasSupabaseConfig()) syncPullFromCloud();
+  }, 15000);
+
+  function selectStudentCard(stuId) {
+    selectedStudentId = stuId;
+    renderStudentsModule();
+  }
+
+  function clearStudentSelection() {
+    selectedStudentId = null;
+    const inp = document.getElementById('studentTabSearch');
+    if (inp) inp.value = '';
+    renderStudentsModule();
+  }
+
+  function getStudentFullAssignmentInfo(s) {
+    const bus = buses.find(b => !b.archived && b.id === s.busId) || null;
+    const sups = bus ? supervisors.filter(sp => !sp.archived && sp.busId === bus.id) : [];
+    return {
+      busNum: bus ? bus.num : 'غير مسكن',
+      busRoute: bus ? bus.route : '-',
+      driverName: bus ? bus.driver : '-',
+      driverPhone: bus ? bus.phone : '-',
+      supNames: sups.length > 0 ? sups.map(x => `${x.name}${x.phone && x.phone !== '-' ? ' (' + x.phone + ')' : ''}`).join(' ، ') : 'غير معينة'
+    };
+  }
+
+  function renderStudentsModule() {
+    const shBuses = buses.filter(b => !b.archived && b.shift === currentShift);
+    const shStudents = students.filter(s => !s.archived && s.shift === currentShift);
+    const q = (document.getElementById('studentTabSearch')?.value || '').trim().toLowerCase();
+
+    const filtered = !q ? shStudents : shStudents.filter(s => {
+      const info = getStudentFullAssignmentInfo(s);
+      const hay = [
+        s.name, s.grade, s.addr, s.fPhone1, s.fPhone2, s.mPhone1, s.mPhone2,
+        s.extraPhone, info.busNum, info.busRoute, info.driverName, info.supNames
+      ].join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+
+    const cardArea = document.getElementById('selectedStudentCardArea');
+    const activeStu = shStudents.find(x => x.id === selectedStudentId) || (q && filtered.length > 0 ? filtered[0] : null);
+
+    if (cardArea) {
+      if (activeStu) {
+        const info = getStudentFullAssignmentInfo(activeStu);
+        const fPhones = activeStu.fPhone2 ? `${activeStu.fPhone1} / ${activeStu.fPhone2}` : activeStu.fPhone1;
+        const mPhones = activeStu.mPhone2 ? `${activeStu.mPhone1} / ${activeStu.mPhone2}` : activeStu.mPhone1;
+        const extraTxt = activeStu.extraPhone ? `${activeStu.extraRel ? activeStu.extraRel + ': ' : ''}${activeStu.extraPhone}` : '-';
+        const subInfo = `${tripLabels[activeStu.tripType || 'both']} (${termLabels[activeStu.termDuration || 'two_terms']})`;
+
+        cardArea.classList.remove('hidden');
+        cardArea.innerHTML = `
+          <div class="stu-detail-card">
+            <div class="stu-detail-item"><span>اسم الطالب بالكامل</span>${activeStu.name}</div>
+            <div class="stu-detail-item"><span>الصف الدراسي / القسم</span>${activeStu.grade} (${activeStu.shift})</div>
+            <div class="stu-detail-item"><span>الباص وخط السير</span>${info.busNum} — ${info.busRoute}</div>
+            <div class="stu-detail-item"><span>السائق وتليفونه</span>${info.driverName} (${info.driverPhone})</div>
+            <div class="stu-detail-item"><span>المشرفة المرافقة</span>${info.supNames}</div>
+            <div class="stu-detail-item"><span>نوع ومدة الاشتراك</span>${subInfo}</div>
+            <div class="stu-detail-item"><span>تليفون الأب / الأم</span>أب: ${fPhones} | أم: ${mPhones}</div>
+            <div class="stu-detail-item"><span>رقم إضافي / ملاحظات</span>${extraTxt}</div>
+            <div class="stu-detail-item" style="grid-column: 1 / -1;"><span>العنوان بالتفصيل</span>${activeStu.addr}</div>
+          </div>
+        `;
+      } else {
+        cardArea.classList.add('hidden');
+        cardArea.innerHTML = '';
+      }
+    }
+
+    document.getElementById('studentsTableBody').innerHTML = filtered.map((s, i) => {
+      const b = shBuses.find(x => x.id === s.busId);
+      const fPhones = s.fPhone2 ? `${s.fPhone1} / ${s.fPhone2}` : s.fPhone1;
+      const mPhones = s.mPhone2 ? `${s.mPhone1} / ${s.mPhone2}` : s.mPhone1;
+      const extraTxt = s.extraPhone ? `${s.extraRel ? s.extraRel + ': ' : ''}${s.extraPhone}` : '-';
+      const subInfo = `${tripLabels[s.tripType || 'both']} (${termLabels[s.termDuration || 'two_terms']})`;
+      return `
+        <tr style="cursor:pointer;" onclick="selectStudentCard(${s.id})">
+          <td>${i + 1}</td><td>${s.name}</td><td>${s.grade}</td><td>${subInfo}</td><td>${s.addr}</td>
+          <td>${fPhones}</td><td>${mPhones}</td><td>${extraTxt}</td>
+          <td>${b ? b.num : 'غير مسكن'}</td>
+          <td onclick="event.stopPropagation()">
+            ${hasPerm('stu_edit') ? `<button class="action-btn edit-btn" onclick="editStudent(${s.id})">تعديل</button>` : ''}
+            ${hasPerm('stu_arch') ? `<button class="action-btn arch-btn" onclick="archiveItem('student', ${s.id})">أرشفة</button>` : ''}
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  // Override renderAll to apply pool search filters & update students module & push to cloud on mutations
+  const _origRenderAll = renderAll;
+  renderAll = function() {
+    _origRenderAll();
+    const canDrag = hasPerm('board_edit');
+    const shStudents = students.filter(s => !s.archived && s.shift === currentShift);
+    const shSups = supervisors.filter(s => !s.archived && s.shift === currentShift);
+    const shTeachers = teachers.filter(t => !t.archived && t.shift === currentShift);
+
+    const qStu = (document.getElementById('searchPoolStu')?.value || '').trim().toLowerCase();
+    const qSup = (document.getElementById('searchPoolSup')?.value || '').trim().toLowerCase();
+    const qTch = (document.getElementById('searchPoolTch')?.value || '').trim().toLowerCase();
+
+    const unStus = shStudents.filter(s => !s.busId && (!qStu || s.name.toLowerCase().includes(qStu) || (s.grade || '').toLowerCase().includes(qStu)));
+    const unSups = shSups.filter(s => !s.busId && (!qSup || s.name.toLowerCase().includes(qSup)));
+    const unTchs = shTeachers.filter(t => !t.busId && (!qTch || t.name.toLowerCase().includes(qTch) || (t.dept || '').toLowerCase().includes(qTch)));
+
+    document.getElementById('pool-students').innerHTML = unStus.map(s => `
+      <div class="single-row-item stu" draggable="${canDrag}" ondragstart="handleDragStart('student', ${s.id})">
+        <div class="person-info">
+          <span class="role-avatar stu">${svgIcons.student}</span>
+          <span class="person-name">${s.name}</span>
+        </div>
+        <span class="tag-pill">${s.grade}</span>
+      </div>
+    `).join('') || `<div style="font-size:12px; color:var(--text-muted); text-align:center; padding:8px;">لا يوجد</div>`;
+
+    document.getElementById('pool-supervisors').innerHTML = unSups.map(s => `
+      <div class="single-row-item sup" draggable="${canDrag}" ondragstart="handleDragStart('supervisor', ${s.id})">
+        <div class="person-info">
+          <span class="role-avatar sup">${svgIcons.supervisor}</span>
+          <span class="person-name">${s.name}</span>
+        </div>
+        <span class="tag-pill">مشرفة</span>
+      </div>
+    `).join('') || `<div style="font-size:12px; color:var(--text-muted); text-align:center; padding:8px;">لا يوجد</div>`;
+
+    document.getElementById('pool-teachers').innerHTML = unTchs.map(t => `
+      <div class="single-row-item tch" draggable="${canDrag}" ondragstart="handleDragStart('teacher', ${t.id})">
+        <div class="person-info">
+          <span class="role-avatar tch">${svgIcons.teacher}</span>
+          <span class="person-name">${t.name}</span>
+        </div>
+        <span class="tag-pill">${t.dept} | ${tripLabels[t.tripType || 'both']}</span>
+      </div>
+    `).join('') || `<div style="font-size:12px; color:var(--text-muted); text-align:center; padding:8px;">لا يوجد</div>`;
+
+    renderStudentsModule();
+    syncPushToCloud();
+  };
+
+  // Enhance reports with bus & driver in students report + single_student report
+  const _origRenderReports = renderReports;
+  renderReports = function() {
+    _origRenderReports();
+    const area = document.getElementById('reportOutputArea');
+    const shBuses = buses.filter(b => !b.archived && b.shift === currentShift);
+    const shStudents = students.filter(s => !s.archived && s.shift === currentShift);
+
+    if (currentReport === 'students') {
+      const rows = shStudents.map((s, i) => {
+        const info = getStudentFullAssignmentInfo(s);
+        return `
+          <tr>
+            <td>${i + 1}</td><td>${s.name}</td><td>${s.shift}</td><td>${s.grade}</td>
+            <td>${tripLabels[s.tripType || 'both']} (${termLabels[s.termDuration || 'two_terms']})</td>
+            <td>${s.addr}</td>
+            <td>${s.fPhone1}${s.fPhone2 ? ' / ' + s.fPhone2 : ''}</td>
+            <td>${s.mPhone1}${s.mPhone2 ? ' / ' + s.mPhone2 : ''}</td>
+            <td>${s.extraPhone ? (s.extraRel + ': ' + s.extraPhone) : '-'}</td>
+            <td>${info.busNum} (${info.busRoute})</td>
+            <td>${info.driverName} (${info.driverPhone})</td>
+          </tr>
+        `;
+      }).join('');
+
+      area.innerHTML = `
+        <div class="report-summary-bar">
+          <span>تقرير الطلبة الشامل — قسم ${currentShift}</span>
+          <span>إجمالي الطلبة: ${shStudents.length} طالب</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>#</th><th>اسم الطالب</th><th>القسم</th><th>Grade</th><th>الاشتراك والمدة</th><th>العنوان</th><th>تليفون الأب</th><th>تليفون الأم</th><th>رقم إضافي</th><th>الباص والخط</th><th>السائق</th></tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+    } else if (currentReport === 'single_student') {
+      const optionsHtml = shStudents.map(s => `<option value="${s.id}">${s.name} (${s.grade})</option>`).join('');
+      const chosenId = parseInt(document.getElementById('repSingleStuSelect')?.value || (shStudents[0]?.id || 0));
+      const targetStu = shStudents.find(x => x.id === chosenId) || shStudents[0] || null;
+
+      let singleHtml = `<p>لا يوجد طلبة مسجلون في قسم ${currentShift}.</p>`;
+      if (targetStu) {
+        const info = getStudentFullAssignmentInfo(targetStu);
+        const fPhones = targetStu.fPhone2 ? `${targetStu.fPhone1} / ${targetStu.fPhone2}` : targetStu.fPhone1;
+        const mPhones = targetStu.mPhone2 ? `${targetStu.mPhone1} / ${targetStu.mPhone2}` : targetStu.mPhone1;
+        const extraTxt = targetStu.extraPhone ? `${targetStu.extraRel ? targetStu.extraRel + ': ' : ''}${targetStu.extraPhone}` : '-';
+        const subInfo = `${tripLabels[targetStu.tripType || 'both']} (${termLabels[targetStu.termDuration || 'two_terms']})`;
+
+        singleHtml = `
+          <div class="stu-detail-card">
+            <div class="stu-detail-item"><span>اسم الطالب بالكامل</span>${targetStu.name}</div>
+            <div class="stu-detail-item"><span>الصف الدراسي / القسم</span>${targetStu.grade} (${targetStu.shift})</div>
+            <div class="stu-detail-item"><span>الباص وخط السير</span>${info.busNum} — ${info.busRoute}</div>
+            <div class="stu-detail-item"><span>السائق وتليفونه</span>${info.driverName} (${info.driverPhone})</div>
+            <div class="stu-detail-item"><span>المشرفة المرافقة</span>${info.supNames}</div>
+            <div class="stu-detail-item"><span>نوع ومدة الاشتراك</span>${subInfo}</div>
+            <div class="stu-detail-item"><span>تليفون الأب</span>${fPhones}</div>
+            <div class="stu-detail-item"><span>تليفون الأم</span>${mPhones}</div>
+            <div class="stu-detail-item"><span>رقم إضافي / ملاحظات</span>${extraTxt}</div>
+            <div class="stu-detail-item" style="grid-column: 1 / -1;"><span>العنوان بالتفصيل</span>${targetStu.addr}</div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>اسم الطالب</th><th>الصف</th><th>الباص</th><th>خط السير</th><th>السائق</th><th>المشرفة</th><th>تليفون الأب</th><th>تليفون الأم</th><th>العنوان</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>${targetStu.name}</td><td>${targetStu.grade}</td><td>${info.busNum}</td><td>${info.busRoute}</td>
+                  <td>${info.driverName} (${info.driverPhone})</td><td>${info.supNames}</td><td>${fPhones}</td><td>${mPhones}</td><td>${targetStu.addr}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      area.innerHTML = `
+        <div class="stu-search-bar no-print">
+          <label style="font-size:13px; font-weight:800;">اختر الطالب:</label>
+          <select id="repSingleStuSelect" class="form-control" style="max-width:340px;" onchange="renderReports()">
+            ${optionsHtml}
+          </select>
+        </div>
+        ${singleHtml}
+      `;
+      if (targetStu && document.getElementById('repSingleStuSelect')) {
+        document.getElementById('repSingleStuSelect').value = targetStu.id;
+      }
+    }
+  };
+
+  // Initial cloud load
+  syncPullFromCloud();
+
 </script>
 </body>
 </html>
