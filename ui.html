@@ -3983,6 +3983,177 @@
 
   // Initial cloud load
   syncPullFromCloud();
+// ==================== 1. SEARCH BAR IN FULL STUDENTS REPORT ====================
+(function hideExtraSingleTab() {
+  document.querySelectorAll('#tab-reports .sub-tab-btn').forEach(btn => {
+    if (btn.textContent.includes('تقرير طالب محدد')) {
+      btn.style.display = 'none';
+    }
+  });
+})();
+
+let fullReportStudentQuery = '';
+
+function handleFullReportSearch(val) {
+  fullReportStudentQuery = (val || '').trim();
+  renderReports();
+  const inp = document.getElementById('fullReportStuSearchInput');
+  if (inp) {
+    inp.focus();
+    inp.setSelectionRange(inp.value.length, inp.value.length);
+  }
+}
+
+function clearFullReportSearch() {
+  fullReportStudentQuery = '';
+  renderReports();
+}
+
+const _baseRenderReports = renderReports;
+renderReports = function() {
+  if (currentReport === 'single_student') currentReport = 'students';
+  _baseRenderReports();
+
+  if (currentReport === 'students') {
+    const area = document.getElementById('reportOutputArea');
+    const shStudents = students.filter(s => !s.archived && s.shift === currentShift);
+    const q = fullReportStudentQuery.toLowerCase();
+
+    const filtered = !q ? shStudents : shStudents.filter(s => {
+      const info = getStudentFullAssignmentInfo(s);
+      const text = [
+        s.name, s.grade, s.addr, s.fPhone1, s.fPhone2,
+        s.mPhone1, s.mPhone2, s.extraPhone, info.busNum,
+        info.busRoute, info.driverName, info.supNames
+      ].join(' ').toLowerCase();
+      return text.includes(q);
+    });
+
+    const matchedStu = q && filtered.length > 0 ? filtered[0] : null;
+    let detailCardHtml = '';
+
+    if (matchedStu) {
+      const info = getStudentFullAssignmentInfo(matchedStu);
+      const fPhones = matchedStu.fPhone2 ? `${matchedStu.fPhone1} / ${matchedStu.fPhone2}` : matchedStu.fPhone1;
+      const mPhones = matchedStu.mPhone2 ? `${matchedStu.mPhone1} / ${matchedStu.mPhone2}` : matchedStu.mPhone1;
+      const extraTxt = matchedStu.extraPhone ? `${matchedStu.extraRel ? matchedStu.extraRel + ': ' : ''}${matchedStu.extraPhone}` : '-';
+      const subInfo = `${tripLabels[matchedStu.tripType || 'both']} (${termLabels[matchedStu.termDuration || 'two_terms']})`;
+
+      detailCardHtml = `
+        <div class="stu-detail-card">
+          <div class="stu-detail-item"><span>اسم الطالب بالكامل</span>${matchedStu.name}</div>
+          <div class="stu-detail-item"><span>الصف الدراسي / القسم</span>${matchedStu.grade} (${matchedStu.shift})</div>
+          <div class="stu-detail-item"><span>الباص وخط السير</span>${info.busNum} — ${info.busRoute}</div>
+          <div class="stu-detail-item"><span>السائق وتليفونه</span>${info.driverName} (${info.driverPhone})</div>
+          <div class="stu-detail-item"><span>المشرفة المرافقة</span>${info.supNames}</div>
+          <div class="stu-detail-item"><span>نوع ومدة الاشتراك</span>${subInfo}</div>
+          <div class="stu-detail-item"><span>تليفون الأب / الأم</span>أب: ${fPhones} | أم: ${mPhones}</div>
+          <div class="stu-detail-item"><span>رقم إضافي / ملاحظات</span>${extraTxt}</div>
+          <div class="stu-detail-item" style="grid-column: 1 / -1;"><span>العنوان بالتفصيل</span>${matchedStu.addr}</div>
+        </div>
+      `;
+    }
+
+    const rows = filtered.map((s, i) => {
+      const info = getStudentFullAssignmentInfo(s);
+      return `
+        <tr>
+          <td>${i + 1}</td><td>${s.name}</td><td>${s.shift}</td><td>${s.grade}</td>
+          <td>${tripLabels[s.tripType || 'both']} (${termLabels[s.termDuration || 'two_terms']})</td>
+          <td>${s.addr}</td>
+          <td>${s.fPhone1}${s.fPhone2 ? ' / ' + s.fPhone2 : ''}</td>
+          <td>${s.mPhone1}${s.mPhone2 ? ' / ' + s.mPhone2 : ''}</td>
+          <td>${s.extraPhone ? (s.extraRel + ': ' + s.extraPhone) : '-'}</td>
+          <td>${info.busNum} (${info.busRoute})</td>
+          <td>${info.driverName} (${info.driverPhone})</td>
+          <td>${info.supNames}</td>
+        </tr>
+      `;
+    }).join('');
+
+    area.innerHTML = `
+      <div class="stu-search-bar no-print" style="display:flex; gap:8px; align-items:center;">
+        <span style="font-size:16px;">🔍</span>
+        <input type="text" id="fullReportStuSearchInput" class="form-control" style="flex:1;"
+               placeholder="اكتب اسم الطالب للبحث وعرض بيانات الباص والسائق والمشرفة..."
+               value="${fullReportStudentQuery.replace(/"/g, '&quot;')}"
+               oninput="handleFullReportSearch(this.value)">
+        ${q ? '<button type="button" class="btn-secondary" onclick="clearFullReportSearch()">مسح البحث</button>' : ''}
+      </div>
+      ${detailCardHtml}
+      <div class="report-summary-bar">
+        <span>تقرير الطلبة الشامل — قسم ${currentShift}</span>
+        <span>العدد المعروض: ${filtered.length} من ${shStudents.length} طالب</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th><th>اسم الطالب</th><th>القسم</th><th>Grade</th><th>الاشتراك والمدة</th>
+              <th>العنوان</th><th>تليفون الأب</th><th>تليفون الأم</th><th>رقم إضافي</th>
+              <th>الباص والخط</th><th>السائق</th><th>المشرفة</th>
+            </tr>
+          </thead>
+          <tbody>${rows || '<tr><td colspan="12" style="text-align:center;">لا توجد نتائج مطابقة للبحث</td></tr>'}</tbody>
+        </table>
+      </div>
+    `;
+  }
+};
+
+// ==================== 2. SUPABASE SETTINGS UI IN THEME PANEL ====================
+(function injectSupabaseSettingsUI() {
+  const themePanel = document.querySelector('#tab-theme .panel');
+  if (!themePanel || document.getElementById('sbSettingsBox')) return;
+
+  const box = document.createElement('div');
+  box.id = 'sbSettingsBox';
+  box.style.marginTop = '18px';
+  box.style.paddingTop = '16px';
+  box.style.borderTop = '2px solid var(--border-color)';
+
+  const curUrl = localStorage.getItem('tiba_sb_url') || '';
+  const curKey = localStorage.getItem('tiba_sb_key') || '';
+
+  box.innerHTML = `
+    <div class="panel-header">
+      <div class="panel-title">ربط قاعدة البيانات السحابية (Supabase Cloud Sync)</div>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Supabase Project URL</label>
+        <input type="text" id="sbUrlInput" class="form-control" placeholder="https://xxxx.supabase.co" value="${curUrl}">
+      </div>
+      <div class="form-group">
+        <label>Supabase Anon Key</label>
+        <input type="password" id="sbKeyInput" class="form-control" placeholder="eyJ..." value="${curKey}">
+      </div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+      <button type="button" class="btn-primary" onclick="saveSupabaseConnection()">حفظ وربط السحابة</button>
+      <button type="button" class="btn-secondary" onclick="syncPushToCloud()">رفع البيانات الآن</button>
+      <button type="button" class="btn-secondary" onclick="syncPullFromCloud()">سحب البيانات الآن</button>
+      <span id="sbConnectMsg" style="font-size:12.5px; font-weight:800;"></span>
+    </div>
+  `;
+  themePanel.appendChild(box);
+})();
+
+function saveSupabaseConnection() {
+  const u = (document.getElementById('sbUrlInput')?.value || '').trim().replace(/\/+$/, '');
+  const k = (document.getElementById('sbKeyInput')?.value || '').trim();
+  const msg = document.getElementById('sbConnectMsg');
+  if (!u || !k) {
+    if (msg) {
+      msg.style.color = '#c8102e';
+      msg.textContent = 'من فضلك أدخل الرابط والمفتاح معاً';
+    }
+    return;
+  }
+  localStorage.setItem('tiba_sb_url', u);
+  localStorage.setItem('tiba_sb_key', k);
+  location.reload();
+}
 
 </script>
 </body>
