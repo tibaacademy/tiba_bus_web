@@ -2904,6 +2904,7 @@
     localStorage.setItem('tiba_users_v4', JSON.stringify(users));
     resetUserForm();
     renderUsers();
+    if (typeof syncPushToCloud === 'function') syncPushToCloud();
   }
 
   function editUser(id) {
@@ -2926,6 +2927,7 @@
       u.pass = newPass.trim();
       localStorage.setItem('tiba_users_v4', JSON.stringify(users));
       renderUsers();
+      if (typeof syncPushToCloud === 'function') syncPushToCloud();
     }
   }
 
@@ -2934,6 +2936,7 @@
     users = users.filter(u => u.id !== id);
     localStorage.setItem('tiba_users_v4', JSON.stringify(users));
     renderUsers();
+    if (typeof syncPushToCloud === 'function') syncPushToCloud();
   }
 
   function resetUserForm() {
@@ -3653,7 +3656,12 @@
     if (Array.isArray(payload.teachers)) teachers = payload.teachers;
     if (Array.isArray(payload.logs)) logs = payload.logs;
     if (Array.isArray(payload.users) && payload.users.length > 0) {
-      users = payload.users;
+      users = payload.users.map(u => {
+        if (u && (u.id === 1 || u.role === 'super_admin' || u.isSuper)) {
+          return { ...u, isSuper: true, perms: { ...ALL_PERMS_TRUE } };
+        }
+        return u;
+      });
       localStorage.setItem('tiba_users_v4', JSON.stringify(users));
     }
   }
@@ -3995,7 +4003,7 @@
 let fullReportStudentQuery = '';
 
 function handleFullReportSearch(val) {
-  fullReportStudentQuery = (val || '').trim();
+  fullReportStudentQuery = val || '';
   renderReports();
   const inp = document.getElementById('fullReportStuSearchInput');
   if (inp) {
@@ -4017,7 +4025,7 @@ renderReports = function() {
   if (currentReport === 'students') {
     const area = document.getElementById('reportOutputArea');
     const shStudents = students.filter(s => !s.archived && s.shift === currentShift);
-    const q = fullReportStudentQuery.toLowerCase();
+    const q = fullReportStudentQuery.trim().toLowerCase();
 
     const filtered = !q ? shStudents : shStudents.filter(s => {
       const info = getStudentFullAssignmentInfo(s);
